@@ -1501,6 +1501,10 @@ dialog::backdrop,
     padding-block: 38px;
   }
 }
+@media (min-width: 861px) and (max-height: 960px) {
+  .lesson { min-height: 57px; padding-block: 7px; }
+  .lessons { gap: 4px; }
+}
 @media (min-width: 861px) and (max-height: 825px) {
   :root {
     --header: 64px;
@@ -2344,6 +2348,144 @@ dialog::backdrop,
     font-size: 0.86rem;
     padding: 8px 10px;
   }
+}
+
+/* Lesson 9 · heads, projection and ablation */
+.mh-lab {
+  --jade: #00796e;
+  display: grid;
+  gap: 18px;
+  font-variant-numeric: tabular-nums;
+}
+[data-theme='dark'] .mh-lab { --jade: #70eacd; }
+.mh-0 { --head: var(--accent); --tone: var(--wash); }
+.mh-1 { --head: var(--jade); --tone: var(--greenwash); }
+.mh-controls, .mh-score {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.mh-controls .segments button { min-width: 60px; }
+.mh-controls > strong {
+  margin-left: auto;
+  font-size: 1.18rem;
+  letter-spacing: .12em;
+}
+.mh-controls strong span { color: var(--accent); }
+.mh-map {
+  display: grid;
+  gap: 8px;
+  padding: 12px 18px 18px;
+  background: var(--canvas);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+.mh-row {
+  display: grid;
+  grid-template-columns: minmax(86px, .8fr) repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  align-items: center;
+  text-align: center;
+}
+.mh-row > b:first-child, .mh-vectors b { color: var(--head); }
+.mh-letters > span { color: var(--sub); font-size: .9rem; }
+.mh-letters b { font-size: 1.18rem; }
+.mh-cell {
+  background: var(--card);
+  color: var(--sub);
+  position: relative;
+  overflow: hidden;
+  border-radius: 8px;
+  padding: 9px 0 11px;
+}
+.mh-cell.peak { background: var(--tone); color: var(--head); font-weight: 700; }
+.mh-cell i { position: absolute; left: 0; bottom: 0; height: 5px; background: var(--head); }
+.mh-probs, .mh-vectors, .mh-vectors > div > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.mh-probs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.mh-probs > * {
+  display: block;
+  padding: 11px 14px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  color: var(--sub);
+  background: var(--card);
+}
+.mh-probs > .highest, .mh-probs > button[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--wash);
+}
+.mh-probs button:hover { border-color: var(--accent); }
+.mh-probs span { display: flex; justify-content: space-between; align-items: baseline; }
+.mh-probs b { font-size: 1.15rem; }
+.mh-probs > * > i, .mh-probs i i {
+  display: block;
+  height: 6px;
+  border-radius: 6px;
+  background: var(--line);
+}
+.mh-probs > * > i { margin-top: 7px; }
+.mh-probs i i { background: var(--accent); }
+.mh-vectors > div {
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--tone);
+}
+.mh-vectors > div > div { margin-top: 7px; gap: 6px; }
+.mh-vectors span {
+  padding: 10px 0;
+  border-radius: 8px;
+  color: var(--sub);
+  text-align: center;
+  background: var(--card);
+}
+.mh-vectors .picked { background: var(--head); color: var(--card); }
+.mh-score {
+  background: var(--canvas);
+  border-radius: 10px;
+  padding: 12px 16px;
+  justify-content: center;
+  color: var(--sub);
+}
+.mh-score strong { color: var(--ink); }
+.mh-modes { max-width: 500px; }
+@media (max-width: 1040px) {
+  .mh-probs > * { padding: 9px; }
+  .mh-vectors span { font-size: .91rem; }
+}
+@media (max-width: 690px) {
+  .mh-lab { gap: 14px; }
+  .mh-controls { gap: 7px; }
+  .mh-controls > div { flex: 1; }
+  .mh-controls > strong { width: 100%; text-align: center; }
+  .mh-controls .segments button { padding: 6px; min-width: 0; }
+  .mh-map { padding: 10px 5px; }
+  .mh-row { grid-template-columns: 62px repeat(4, minmax(0, 1fr)); gap: 3px; }
+  .mh-row > b:first-child, .mh-letters span, .mh-modes button, .mh-score { font-size: .875rem; }
+  .mh-cell { font-size: .875rem; }
+  .mh-probs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .mh-vectors { gap: 6px; }
+  .mh-vectors > div { padding: 7px; }
+  .mh-vectors span { padding: 5px 0; }
+  .mh-vectors strong { display: block; }
+  .mh-score { gap: 3px; padding: 9px 2px; text-align: center; }
+  .mh-modes button { padding-inline: 2px; white-space: nowrap; }
+}
+@media (max-width: 370px) {
+  .mh-row { grid-template-columns: 56px repeat(4, minmax(0, 1fr)); gap: 2px; }
+  .mh-row > b:first-child, .mh-letters span { font-size: .8125rem; white-space: nowrap; }
+  .mh-letters span { letter-spacing: -.35px; }
+  .mh-row > b:first-child, .mh-letters span { line-height: 1.35; }
+  .mh-map { padding-inline: 2px; }
+  .mh-cell { font-size: .8125rem; letter-spacing: -.35px; }
+  .mh-vectors > div { padding: 5px; }
+  .mh-vectors > div > div { gap: 3px; }
+  .mh-vectors strong { font-size: .815rem; }
 }
 
 .future{margin-top:0}.future summary{list-style:none}.future[open] small{color:var(--accent)}.future p{padding:12px 6px 6px}

@@ -1,6 +1,6 @@
 'use strict';
 const $ = (q) => document.querySelector(q);
-course.push(attentionLesson);
+course.push(attentionLesson, multiHeadLesson);
 const firstWeekDone = () => state.done.filter((i) => i < 7).length;
 const glyph = {
   focus: 'M9 3H4v5M15 3h5v5M4 16v5h5m6 0h5v-5M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
@@ -128,7 +128,7 @@ function drawTop() {
   theme();
   sidebar();
   hero();
-  const weekTwo = state.day === 7;
+  const weekTwo = state.day >= 7;
   document.body.classList.toggle('attention-week', weekTwo);
   $('.crumb b').textContent = weekTwo ? '第二周' : '第一周';
   $('#rail').setAttribute('aria-label', '课程目录');
@@ -196,7 +196,10 @@ function footer() {
     return;
   }
   if (k === 0) {
-    if (d === 7) right = btn('nextAttention', attentionPrompt());
+    if (d === 8) {
+      const [action, value, label] = nextHeadAction(currentHeads());
+      right = btn(action, label, '', 'primary', 'data-value="' + value + '"');
+    } else if (d === 7) right = btn('nextAttention', attentionPrompt());
     else if (d === 0 && stage === 2 && !state.tried[0])
       right = btn(
         'pair',
@@ -220,6 +223,8 @@ function footer() {
         : btn('prevDay', '上一课', '', 'plain')
       : btn('tab', '上一步', '', 'plain', 'data-value="' + (k - 1) + '"');
   if (d === 7 && k === 0 && currentLab().stage > 0) left = btn('prevAttention', '上一步', '', 'plain');
+  if (d === 8 && k === 0 && currentHeads().stage > 0)
+    left = btn('headStep', '上一步', '', 'plain', 'data-value="' + (currentHeads().stage - 1) + '"');
   $('#lessonFoot').innerHTML =
     `<div>${left}</div><div class="footnav">${k === 0 && d === 0 ? `<span class="dots" aria-label="第 ${stage + 1} 步，共 3 步">${[0, 1, 2].map((i) => `<i class="${stage === i ? 'active' : ''}"></i>`).join('')}</span>` : ''}${right}</div>`;
 }
@@ -284,13 +289,14 @@ const tasks = [
   '用训练好的模型生成至少一个字',
   '按顺序完成一次训练循环',
   '切换小动物、调节查询强度，然后关闭再打开因果遮罩。',
+  '换一次动作，比较两个候选的分数，再分别关闭 A 头和 B 头，最后恢复两个头。',
 ];
 function tried() {
   state.tried[state.day] = true;
   save();
 }
 function experiment() {
-  return [tokensUI, predictUI, lossUI, updateUI, trainingUI, generationUI, orderUI, attentionUI][state.day]();
+  return [tokensUI, predictUI, lossUI, updateUI, trainingUI, generationUI, orderUI, attentionUI, multiHeadUI][state.day]();
 }
 function chartBars(probs, target) {
   return `<div class="bars">${probs.map((p, i) => `<div class="barline ${target === i ? 'target' : ''}"><b>${chars[i]}</b><span><i style="width:${p * 100}%"></i></span><output>${pct(p)}</output></div>`).join('')}</div>`;
@@ -575,14 +581,15 @@ const publicPlans = ["用一小段文本训练 GPT，分别记录第 0、100、5
 function map() {
   modal(
     '八周学习路线',
-    `<p>第 1 至 8 课可以直接动手实验。展开后续周次，查看学习目标。</p>
+    `<p>第 1 至 ${course.length} 课可以直接动手实验。展开后续周次，查看学习目标。</p>
  ${roadmap
    .map((title, i) => {
      if (i < 2) {
-       const dest = i === 0 ? (state.day < 7 ? state.day : 6) : 7;
-       const progress =
-         i === 0 ? firstWeekDone() + ' / 7 课' : state.done.includes(7) ? '第 8 课已完成' : '进入第 8 课';
-       return `<button class="reportline" data-act="returnDay" data-value="${dest}"><b>${two(i + 1)}</b>${title}<small>${progress}</small></button>`;
+       if (i === 0)
+         return `<button class="reportline" data-act="returnDay" data-value="${Math.min(state.day, 6)}"><b>01</b>${title}<small>${firstWeekDone()} / 7 课</small></button>`;
+       return course.slice(7).map((lesson, n) =>
+         `<button class="reportline" data-act="returnDay" data-value="${7 + n}"><b>02</b>第 ${8 + n} 课 · ${lesson.name}<small>${state.done.includes(7 + n) ? '已完成' : '进入'}</small></button>`
+       ).join('');
      }
      return `<details class="future"><summary class="reportline"><b>${two(i + 1)}</b>${title}<small>学习目标</small></summary><p>${publicPlans[i-2]}</p></details>`;
    })
@@ -611,7 +618,7 @@ function exportNotes() {
     .join('\n\n');
   download(
     'TokenLab-学习记录.md',
-    `# 训练与推理入门 · 网页实验\n\n已完成 ${state.done.length}/${course.length} 课。\n\n${statsText()}${historyMarkdown()}${maskSummary()}\n\n${notes}\n`,
+    `# 训练与推理入门 · 网页实验\n\n已完成 ${state.done.length}/${course.length} 课。\n\n${statsText()}${historyMarkdown()}${maskSummary()}${headSummary()}\n\n${notes}\n`,
     'text/markdown',
   );
 }
@@ -646,6 +653,9 @@ function reset() {
     case 5:
       temp = 1;
       word = [0];
+      break;
+    case 8:
+      state.multi = initHeads();
       break;
     case 7:
       state.attn = initAttention();
@@ -694,6 +704,13 @@ document.addEventListener('click', (e) => {
   const id = item.dataset.act,
     i = Number(item.dataset.value);
   switch (id) {
+    case 'subject':
+    case 'verb':
+    case 'headStep':
+    case 'candidate':
+    case 'headMode':
+      changeHeads(id, i);
+      break;
     case 'animal':
     case 'source':
     case 'mask':
@@ -1098,9 +1115,151 @@ function attentionUI() {
   );
 }
 
+// Day 9. A head is ablated after attention, before the output projection.
+const initHeads = () => ({
+  stage: 0, animal: 0, action: 0, swapped: false,
+  read: false, candidate: 0, mode: 0, removedA: false, removedB: false, restored: false,
+});
+const currentHeads = () => (state.multi ||= initHeads());
+const headText = (s) => '小' + '猫兔'[s.animal] + '吃喝'[s.action] + '完';
+const headModes = [[true, true], [false, true], [true, false], [false, false]];
+const featureNames = ['猫', '兔', '吃', '喝'];
+
+function nextHeadAction(s) {
+  if (s.stage === 0) return s.swapped ? ['headStep', 1, '下一步 · 拼接'] : ['verb', 1, '把“吃”换成“喝”'];
+  if (s.stage === 1)
+    return s.read ? ['headStep', 2, '下一步 · 关闭一个头'] : ['candidate', (s.candidate + 1) % 4, '换个候选看分数'];
+  if (!s.removedA) return ['headMode', 1, '关掉 A 头'];
+  if (!s.removedB) return ['headMode', 2, '只关 B 头'];
+  if (s.mode !== 0) return ['headMode', 0, '恢复两个头'];
+  return ['tab', 1, '查看原理'];
+}
+
+function changeHeads(action, value) {
+  const s = currentHeads();
+  switch (action) {
+    case 'subject':
+      s.animal = value;
+      break;
+    case 'verb':
+      s.action = value;
+      if (value === 1) s.swapped = true;
+      break;
+    case 'headStep':
+      s.stage = value;
+      if (s.stage === 1 && !s.read) s.candidate = s.animal + s.action * 2;
+      break;
+    case 'candidate':
+      if (s.candidate !== value) s.read = true;
+      s.candidate = value;
+      break;
+    case 'headMode':
+      s.mode = value;
+      if (value === 1) s.removedA = true;
+      if (value === 2) s.removedB = true;
+      if (value === 0 && s.removedA && s.removedB) {
+        s.restored = true;
+        tried();
+      }
+      break;
+  }
+  save();
+  $('#content').innerHTML = multiHeadUI();
+  footer();
+  if (action === 'headStep') $('#tabs').scrollIntoView({ block: 'nearest' });
+  else $(`[data-act="${action}"][data-value="${value}"]`)?.focus({ preventScroll: true });
+}
+
+function headSummary() {
+  if (!state.tried[8] && !state.done.includes(8)) return '';
+  const text = headText(currentHeads());
+  const lines = headModes.map((keep, i) => {
+    const probs = MultiHead.run(text, keep).probs;
+    return ['两头开启', '只关 A', '只关 B', '两头关闭'][i] + '　' +
+      probs.map((p, j) => MultiHead.labels[j] + ' ' + pct(p)).join('，');
+  });
+  return `\n\n第 9 课 · “${text}”的四组对照（按当前输入计算）\n\n- ${lines.join('\n- ')}`;
+}
+
+function headWeights(text, result) {
+  const rows = result.heads.map((head, i) => {
+    const weights = head.weights[3];
+    return `<div class="mh-row mh-${i}">
+      <b>${i ? 'B 动作' : 'A 动物'}</b>
+      ${weights.map((w, j) => `<div class="mh-cell ${w === Math.max(...weights) ? 'peak' : ''}">
+        <span>${pct(w)}</span><i style="width:${100 * w}%"></i></div>`).join('')}
+    </div>`;
+  });
+  return `<div class="mh-map" role="group" aria-label="完对四个字的注意力权重">
+    <div class="mh-row mh-letters"><span>查询“完”</span>${[...text].map((c) => `<b>${c}</b>`).join('')}</div>
+    ${rows.join('')}</div>`;
+}
+
+function headVectors(s, result) {
+  const focus = s.stage === 1 ? MultiHead.pairs[s.candidate] : [];
+  const row = result.joined[3];
+  return `<div class="mh-vectors">${[0, 1].map((h) => `<div class="mh-${h}">
+    <b>${h ? 'B · 动作' : 'A · 动物'}${s.stage === 2 && !headModes[s.mode][h] ? ' · 已关闭' : ''}</b>
+    <div>${[h * 2, h * 2 + 1].map((i) => `<span class="${focus.includes(i) ? 'picked' : ''}">${featureNames[i]} <strong>${row[i].toFixed(3)}</strong></span>`).join('')}</div>
+    </div>`).join('')}</div>`;
+}
+
+function headCandidates(s, result) {
+  const best = Math.max(...result.probs);
+  const chosen = MultiHead.pairs[s.candidate];
+  const row = result.joined[3];
+  const detail = s.stage === 1 ? `<div class="mh-score">
+    <strong>${MultiHead.labels[s.candidate]}的分数</strong>
+    <span>3 × (${chosen.map((i) => featureNames[i] + ' ' + row[i].toFixed(3)).join(' + ')}) ≈ ${result.logits[3][s.candidate].toFixed(3)}</span>
+    </div>` : '';
+  const items = result.probs.map((p, i) => {
+    const body = `<span><b>${MultiHead.labels[i]}</b><strong>${pct(p)}</strong></span>
+      <i><i style="width:${100 * p}%"></i></i>`;
+    if (s.stage === 1)
+      return `<button data-act="candidate" data-value="${i}" aria-pressed="${s.candidate === i}">${body}</button>`;
+    return `<div class="${p === best ? 'highest' : ''}">${body}</div>`;
+  });
+  return `${detail}<div class="mh-probs" aria-label="下一个字的概率" aria-live="polite">${items.join('')}</div>`;
+}
+
+function multiHeadUI() {
+  const s = currentHeads();
+  const text = headText(s);
+  const result = MultiHead.run(text, headModes[s.stage === 2 ? s.mode : 0]);
+  const instructions = [
+    ['先猜一猜，哪个头会变？', '把“吃”换成“喝”。比较“完”分给每个字的注意力，再看下一个字的预测。'],
+    ['两组数怎么拼出一个答案？', '每个头带回两个数。点下方不同的候选字，看输出矩阵从四个分量中取了哪两个。'],
+    ['去掉一条线索，还能分清什么？', '先只关 A，再只关 B，比较并列第一的两个字。最后恢复两个头，解锁测验。'],
+  ];
+  const controls = `<div class="mh-controls">
+    <div role="group" aria-label="动物">${segments('subject', ['猫', '兔'], s.animal)}</div>
+    <div role="group" aria-label="动作">${segments('verb', ['吃', '喝'], s.action)}</div>
+    <strong>${text}<span>？</span></strong></div>`;
+  let lab, note;
+  if (s.stage === 0) {
+    lab = headWeights(text, result);
+    note = s.swapped
+      ? '权重条没动！“吃”和“喝”的键相同，值却不同。<strong>B 头带回的内容变了</strong>，A 头的输出保持不变。下一步把两组数拆开看。'
+      : '每一行各有 100% 的注意力。A 头侧重动物，B 头侧重动作。这里的分工和四个候选字都由我们手工设定。';
+  } else if (s.stage === 1) {
+    lab = headVectors(s, result);
+    note = '高亮的两个分量参与了这个字的打分。四个分数一起做 softmax，才得到这四个概率。试试只改动物，看看哪两个数对调了。';
+  } else {
+    lab = `<div class="mh-modes">${segments('headMode', ['全开', '只关 A', '只关 B', '全关'], s.mode)}</div>` + headVectors(s, result);
+    note = [
+      s.restored ? '<strong>对照完成。</strong> 两条线索都恢复了。试试换一个句子再做一次，或去做测验。' : '这里把关闭的头输出的两个数都置零，保留其他参数。先想想，只留下动作时，哪两个字会并列？',
+      `只剩“${text[2]}”的线索，${s.action ? '奶和水' : '鱼和草'}并列第一。换一下动物，预测还会变吗？`,
+      `只剩“${text[1]}”的线索，${s.animal ? '草和水' : '鱼和奶'}并列第一。换一下动作，预测还会变吗？`,
+      '两个头都关闭时，四个分数都是 0。softmax 把概率平均分给四个候选字。',
+    ][s.mode];
+  }
+  return head(...instructions[s.stage], '步骤 ' + (s.stage + 1) + ' / 3') +
+    `<div class="mh-lab">${controls}${lab}${headCandidates(s, result)}</div>` + explain(note);
+}
+
 function fromHash() {
-  const match = location.hash.match(/^#day([1-8])$/);
-  return match ? Number(match[1]) - 1 : null;
+  const match = location.hash.match(/^#day([1-9]\d*)$/);
+  return match && Number(match[1]) <= course.length ? Number(match[1]) - 1 : null;
 }
 window.addEventListener('hashchange', () => {
   if (fromHash() !== null) changeDay(fromHash());
