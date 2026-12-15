@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#3758f9" />
+    <meta name="description" content="八节中文互动课。从字符分词、模型训练到单头自注意力。" />
+    <title>TokenLab · 训练与推理入门</title>
+    <link rel="icon" href="./mark.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./style.css" />
+    <link rel="preload" as="image" href="./orbit.webp" />
+    <script src="./model.js" defer></script>
+    <script src="./course.js" defer></script>
+    <script src="./attention.js" defer></script>
+    <script src="./app.js" defer></script>
+  </head>
+  <body>
+    <a href="#main" class="skip">跳到本课</a>
+    <header class="top">
+      <div class="brand">
+        <button id="menu" aria-label="打开课程目录" data-act="menu" data-icon="menu"></button
+        ><a href="#day1" aria-label="TokenLab 第一课"
+          ><img width="36" height="36" src="./mark.svg" alt="" />Token<span>Lab</span></a
+        >
+      </div>
+      <div class="bar">
+        <div class="crumb">
+          <span data-icon="book"></span>大模型训练与推理<span class="divi">/</span><b>第一周</b>
+        </div>
+        <div class="tools">
+          <button data-act="map" aria-label="学习路线">
+            <span data-icon="map"></span><span>学习路线</span>
+          </button>
+          <button data-act="notes" aria-label="我的笔记">
+            <span data-icon="note"></span><span>我的笔记</span>
+          </button>
+          <i></i><button id="theme" aria-label="切换深色模式" data-act="theme" data-icon="moon"></button>
+        </div>
+      </div>
+    </header>
+    <aside id="rail" aria-label="第一周课程"></aside>
+    <div id="shade" data-act="closeMenu" hidden></div>
+    <main id="main" tabindex="-1">
+      <section id="hero"></section>
+      <nav id="tabs" aria-label="课程内容"></nav>
+      <article id="content"></article>
+      <div id="lessonFoot"></div>
+    </main>
+    <dialog id="overlay" aria-labelledby="modtitle"></dialog>
+    <div id="status" role="status"></div>
+    <noscript>请在浏览器里启用 JavaScript 来运行本地实验。</noscript>
+  </body>
+</html>
