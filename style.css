@@ -2553,4 +2553,159 @@ dialog::backdrop,
   .wk-path span:first-child, .wk-path span:last-child { display: none; }
 }
 
+/* Lesson 13. Separate the supplied text from the context available to “吃”. */
+.mask-demo {
+  --result-bg: var(--greenwash);
+  --result-fg: #036f62;
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 22px;
+  align-items: stretch;
+  padding: clamp(16px, 2vw, 28px);
+  background: var(--canvas);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+[data-theme='dark'] .mask-demo { --result-fg: var(--green); }
+.mask-demo.revealed {
+  --result-bg: var(--dangerwash);
+  --result-fg: var(--danger);
+}
+.mask-pair { display: grid; gap: 12px; align-content: center; }
+.mask-example, .mask-labels {
+  display: grid;
+  grid-template-columns: minmax(85px, .65fr) minmax(178px, 1fr);
+  gap: 12px;
+  align-items: center;
+  text-align: center;
+}
+.mask-labels { color: var(--sub); font-size: .9rem; }
+.mask-example > span { font-size: 1.12rem; letter-spacing: .07em; }
+.mask-example b { color: var(--accent2); }
+.mask-tokens {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) 1px minmax(0, 1fr);
+  gap: 7px;
+  align-items: center;
+  font-size: 1.15rem;
+  font-weight: 600;
+  justify-self: center;
+  width: min(100%, 226px);
+}
+.mask-tokens > i { height: 100%; border-left: 1px dashed var(--muted); }
+.mask-tokens > :not(i) {
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  height: 46px;
+}
+.mask-tokens > strong {
+  color: var(--card);
+  background: var(--accent2);
+  border-color: var(--accent2);
+}
+.mask-tokens .mask-end {
+  color: var(--danger);
+  background: var(--dangerwash);
+  border-color: currentColor;
+}
+.covered .mask-end {
+  border-color: var(--line);
+  color: var(--sub);
+  background: repeating-linear-gradient(-45deg, var(--track) 0 4px, var(--base) 4px 8px);
+}
+.mask-verdict {
+  display: grid;
+  gap: 8px;
+  align-content: center;
+  padding: 18px 20px;
+  border-radius: 12px;
+  background: var(--result-bg);
+  line-height: 1.65;
+}
+.mask-verdict strong {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 1.05rem;
+  color: var(--result-fg);
+}
+.mask-verdict svg { stroke-width: 2.3; }
+.block-numbers {
+  margin-top: 0;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+.block-numbers summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 36px;
+  list-style: none;
+  color: var(--accent2);
+}
+.block-numbers summary::-webkit-details-marker { display: none; }
+.block-numbers[open] summary svg { transform: rotate(180deg); }
+.block-numbers table {
+  width: 100%;
+  margin: 14px 0;
+  border-collapse: collapse;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.block-numbers .wk-plate { margin-top: 12px; }
+.block-numbers th, .block-numbers td { padding: 8px 2px; border-bottom: 1px solid var(--border); }
+.block-numbers thead { color: var(--sub); font-size: .9rem; }
+.block-numbers tbody tr:last-child { background: var(--wash); color: var(--accent2); font-weight: 600; }
+.block-sum {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);
+  align-items: center;
+  gap: 14px;
+  color: var(--sub);
+  text-align: center;
+}
+.block-sum div {
+  display: grid;
+  align-content: center;
+  gap: 6px;
+  padding: 18px 3px;
+  align-self: stretch;
+  background: var(--canvas);
+  border-radius: 12px;
+}
+.block-sum strong { color: var(--ink); font-size: 1.45rem; }
+.block-sum b { font-size: 1.25rem; }
+.block-sum div:last-child { color: var(--accent2); background: var(--wash); }
+.block-sum div:last-child strong { color: inherit; }
+@media (max-width: 1080px) {
+  .mask-demo { grid-template-columns: minmax(0,1fr); gap: 16px; }
+  .mask-pair { width: min(100%, 460px); margin-inline: auto; }
+}
+@media (max-width: 690px) {
+  .mask-demo { padding: 14px 10px 10px; }
+  .mask-example, .mask-labels {
+    grid-template-columns: minmax(70px, .55fr) minmax(0, 1fr);
+    gap: 6px;
+  }
+  .mask-labels { font-size: .875rem; }
+  .mask-example > span { letter-spacing: 0; font-size: 1rem; }
+  .mask-tokens { gap: 4px; font-size: 1rem; }
+  .mask-tokens > :not(i) { height: 38px; border-radius: 7px; }
+  .mask-verdict { padding: 12px; gap: 5px; }
+  .mask-verdict strong { font-size: 1rem; }
+  .block-numbers table { font-size: .875rem; }
+  .block-sum { gap: 5px; font-size: .875rem; }
+  .block-sum div { padding: 12px 1px; border-radius: 8px; }
+  .block-sum strong { font-size: 1.06rem; }
+  .block-sum b { font-size: 1rem; }
+}
+@media (max-width: 370px) {
+  .mask-demo { padding-inline: 6px; }
+  .mask-tokens { gap: 3px; }
+  .block-numbers th, .block-numbers td { padding-inline: 0; }
+}
+
 .future{margin-top:0}.future summary{list-style:none}.future[open] small{color:var(--accent)}.future p{padding:12px 6px 6px}

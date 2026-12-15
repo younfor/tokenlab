@@ -33,14 +33,14 @@ const Workshop = (() => {
       done: '再打开激活，比较两个相反输入的输出。它们还是一对相反数吗？',
     },
     {
-      title: '两次更新，一次验证', init: { view: 0, causal: 1 },
+      title: '跟着“吃”走一遍', init: { view: 0, causal: 1 },
       steps: [
-        ['view', 1, '接上前馈层', '先看第 3 个字“吃”。把注意力的结果加回输入，再让它通过第二个子层。'],
-        ['view', 2, '换句尾做对照', '把最后的“鱼”换成“草”，检查前三个位置的整层输出。', { causal: 1 }],
-        ['causal', 0, '关闭遮罩', '先记住最大差。现在允许每个位置读取整句话，看看结果受不受影响。', { view: 2 }],
-        ['causal', 1, '恢复遮罩', '重新挡住未来的字，核对前三个位置的最大差能否回到零。', { view: 2 }],
+        ['view', 1, '接上前馈层', '先看“小猫吃鱼”的第三个字。注意力读过前文后，“吃”的第一个数会怎样变？'],
+        ['view', 2, '换句尾做对照', '沿用上一步的结果，再加一次。这次的改动来自前馈层。', { causal: 1 }],
+        ['causal', 0, '关闭遮罩', '关掉遮罩，看看模型能不能提前读到最后一个字。', { view: 2 }],
+        ['causal', 1, '恢复遮罩', '把答案重新挡住，比较两句话里的“吃”。', { view: 2 }],
       ],
-      done: '整层通过了遮罩对照。回到前两个视图，分别检查两次残差相加。',
+      done: '两次加法和遮罩实验都做过了，可以随时切换步骤回看。',
     },
     {
       title: '两句话的训练实验', init: { run: 0, animal: 0 },
@@ -74,6 +74,7 @@ const Workshop = (() => {
       [field, value] = t;
     }
     if (!Object.hasOwn(setup.init, field)) return;
+    const keepNumbers = field === 'causal' && $('.block-numbers')?.open;
     s[field] = value;
     if (t && field === t[0] && value === t[1]) {
       Object.assign(s, t[4]);
@@ -82,6 +83,7 @@ const Workshop = (() => {
     }
     save();
     $('#content').innerHTML = render();
+    if (keepNumbers) $('.block-numbers').open = true;
     footer();
     $(`[data-field="${field}"][data-value="${value}"]`)?.focus({ preventScroll: true });
   }
@@ -135,29 +137,78 @@ const Workshop = (() => {
       ${stats([['非零分量', r.gated.filter(Boolean).length + ' / 8'], ['第二项的计算', r.gated[1] + ' + 0.5 × (' + r.gated[5] + ') = ' + r.out[1]]])}
       <p class="wk-note">展开时把 x 和 −x 拼起来。压回时，用前四项加上后四项的一半。</p>`;
   }
+  // The two examples have the same prefix. Show what reaches “吃” before
+  // showing its four hidden features or reporting a maximum over the prefix.
+  function maskDemo(s, { a, b, delta, maxRow }) {
+    const left = a.out[2], right = b.out[2];
+    const diffs = left.map((x, i) => Math.abs(x - right[i]));
+    const changed = diffs.filter((v) => v >= 1e-9).length;
+    const same = changed === 0;
+    const changeText = changed === left.length ? ' 4 个数全都变了' : ' 4 个数中有 ' + changed + ' 个变了';
+    const lock = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+      stroke-width="1.8" stroke-linecap="round" aria-label="答案已遮住" role="img">
+      <rect x="5" y="10" width="14" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>`;
+    const sentence = (last) => `<div class="mask-example">
+      <span>小猫吃<b>${last}</b></span>
+      <div class="mask-tokens"><span>小</span><span>猫</span><strong>吃</strong>
+        <i aria-hidden="true"></i><span class="mask-end">${s.causal ? lock : last}</span>
+      </div></div>`;
+    const row = (label, values) => `<tr><th scope="row">${label}</th>${values.map((x) =>
+      `<td>${fmt(x, 3)}</td>`).join('')}</tr>`;
+    const detail = delta < 1e-9
+      ? '这 12 个数都没变。'
+      : `最大的变化是 ${fmt(delta, 5)}，出现在“${'小猫吃'[maxRow]}”的位置。`;
+    return `<section class="mask-demo ${s.causal ? 'covered' : 'revealed'}" aria-label="比较换字前后模型能读到的内容">
+      <div class="mask-pair">
+        <div class="mask-labels"><span>训练句子</span><span>读到“吃”时能看到的字</span></div>
+        ${sentence('鱼')}${sentence('草')}
+      </div>
+      <div class="mask-verdict" role="status">
+        <strong>${icon(same ? 'check' : 'info')}${same ? '换了答案，“吃”的结果没变' : '“吃”的结果变了'}</strong>
+        <p>${same
+          ? '两次都只能读到“小猫吃”。最后一个字被挡住了，所以“吃”的 4 个数完全相同。'
+          : '模型提前读到了“鱼”或“草”。只改了最后一个字，“吃”的' + changeText + '。这就是答案泄漏。'}</p>
+      </div></section>
+      <details class="block-numbers">
+        <summary>查看“吃”的 4 个数${icon('down')}</summary>
+        <p>每一行都是模型给“吃”算出的 4 个特征值。上下对齐看同一列，就知道这个数有没有变。数字为负也很正常。</p>
+        <table aria-label="两句话中吃的四个特征值">
+          <thead><tr><th scope="col">句尾</th>${[1,2,3,4].map((n) => `<th scope="col">数 ${n}</th>`).join('')}</tr></thead>
+          <tbody>${row('鱼', left)}${row('草', right)}${row('相差', diffs)}</tbody>
+        </table>
+        <p>看第一列，用大数减小数。${fmt(Math.max(left[0], right[0]), 3)} − ${fmt(Math.min(left[0], right[0]), 3)} = ${fmt(diffs[0], 3)}。表中数字保留三位小数。</p>
+        <p><b>再检查整个前文。</b>“小”“猫”“吃”每个字都有 4 个数，一共比较 12 个。${detail}最后一个字本身换了，它的结果可以变。</p>
+        <p>以“小猫吃鱼”为例，注意力头 A 从“吃”分给“鱼”的权重是 ${pct(a.weights[2][0][3])}。它表示“鱼”在这次加权求和中占的比重，不能当成猜中“鱼”的概率。</p>
+      </details>`;
+  }
   function block(s) {
-    const { a, b, delta } = m.compare(m.init(), s.causal);
-    const view = controls('view', '观察位置', ['注意力', '前馈层', '查遮罩'], s.view);
-    if (s.view < 2) {
-      const [x, change, y] = s.view ? [a.h, a.ff, a.out] : [a.x, a.attn, a.h];
-      const scale = Math.max(...[x, change, y].flatMap((r) => r[2].map(Math.abs)));
-      return `<div class="wk-controls">${view}</div>
-        <div class="wk-path">${['输入', '注意力 + 直连', '前馈 + 直连', '输出'].map((label, i) =>
-          `<span class="${i === s.view + 1 ? 'on' : ''}">${label}</span>`).join('')}</div>
-        <div class="wk-plate">
-        ${strip(s.view ? '中间值 H' : '输入 X', x[2], scale, 3)}
-        ${strip(s.view ? '前馈改动' : '注意力改动', change[2], scale, 3)}
-        ${strip(s.view ? '输出 Y' : '中间值 H', y[2], scale, 3, true)}</div>
-        <p class="wk-note">显示“小猫吃鱼”第 3 行“吃”的四个分量。每列上两项相加得到第三项。遮罩${s.causal ? '已开启' : '已关闭'}。</p>`;
+    const comparison = m.compare(m.init(), s.causal);
+    const view = controls('view', '看哪一步', ['注意力', '前馈层', '查遮罩'], s.view);
+    if (s.view === 2) {
+      return `<div class="wk-controls block-controls">${view}${controls('causal', '因果遮罩', ['关闭', '开启'], s.causal)}</div>` +
+        maskDemo(s, comparison);
     }
-    const scale = Math.max(...a.out[2].map(Math.abs), ...b.out[2].map(Math.abs));
-    return `<div class="wk-controls">${view}${controls('causal', '因果遮罩', ['关闭', '开启'], s.causal)}</div>
-      <div class="wk-plate">
-        ${strip('小猫吃鱼', a.out[2], scale, 3)}
-        ${strip('小猫吃草', b.out[2], scale, 3)}
-        ${strip('“吃”的差值', a.out[2].map((v, i) => Math.abs(v - b.out[2][i])), scale, 3, true)}</div>
-      ${stats([['前 3 行最大差', fmt(delta, 5)], ['头 A 看向未来', pct(a.weights[2][0][3])], ['检查结果', delta < 1e-9 ? '未泄漏' : '发生泄漏']])}
-      <p class="wk-note">两行数字都是“吃”的整层输出。检查涵盖前三行的 12 个分量，允许末字自己的输出变化。</p>`;
+    const { a } = comparison;
+    const [x, change, y] = s.view ? [a.h, a.ff, a.out] : [a.x, a.attn, a.h];
+    const scale = Math.max(...[x, change, y].flatMap((r) => r[2].map(Math.abs)));
+    const labels = s.view ? ['上一步的结果', '前馈层的改动', '这一层的结果'] : ['原来的数', '注意力的改动', '中间结果'];
+    return `<div class="wk-controls block-controls">${view}</div>
+      <div class="block-sum" aria-label="吃的第一个特征值的计算">
+        ${[x, change, y].map((matrix, i) => `${i ? `<b>${i === 1 ? '+' : '≈'}</b>` : ''}
+          <div><span>${labels[i]}</span><strong>${fmt(matrix[2][0], 3)}</strong></div>`).join('')}
+      </div>
+      <p class="wk-note">${s.view
+        ? '前馈层接着加工“吃”的 4 个数。上一步的中间结果原样保留，再加上这次的改动。'
+        : '模型用 4 个数表示“吃”。这里只看第一个数。注意力读了前文，算出一个改动量，加回原值就是残差连接。'}</p>
+      <details class="block-numbers">
+        <summary>查看全部 4 个数${icon('down')}</summary>
+        <p>每列各算一次加法。上面两行相加得到第三行，显示值保留三位小数。当前因果遮罩${s.causal ? '开启' : '关闭'}。</p>
+        <div class="wk-plate">
+          ${strip(labels[0], x[2], scale, 3)}
+          ${strip(labels[1], change[2], scale, 3)}
+          ${strip(labels[2], y[2], scale, 3, true)}
+        </div>
+      </details>`;
   }
 
   // Deterministically replay a checkpoint on demand. Holding the prompt switch
@@ -197,9 +248,18 @@ const Workshop = (() => {
     const t = setup.steps[s.step];
     const bar = setup.steps.map((_, i) => `<i class="${i < s.step ? 'done' : t && i === s.step ? 'now' : ''}"></i>`).join('');
     const display = [residual, normalization, feedforward, block, training][index()];
-    return head(setup.title, t ? t[3] : setup.done, t ? `步骤 ${s.step + 1} / ${setup.steps.length}` : '实验完成') +
+    const maskView = display === block && s.view === 2;
+    const title = maskView ? '模型能偷看答案吗？' : setup.title;
+    const description = maskView
+      ? '训练时，整句话一起送进模型。读到“吃”时要猜下一个字，因果遮罩负责挡住后面的答案。'
+      : t ? t[3] : setup.done;
+    const tip = maskView && !t
+      ? (s.causal ? '试试<strong>关闭遮罩</strong>。猜一猜，两把锁会变成什么字？' : '试试<strong>开启遮罩</strong>，让模型只能根据前文猜下一个字。')
+      : t ? `下一步　<strong>${t[2]}</strong>。${s.step ? '可以切换选项，回看刚才的变化。' : '先做预测，再点选项验证。'}`
+        : '本课实验已完成。接着读原理、运行代码，或直接开始随堂测验。';
+    return head(title, description, t ? `步骤 ${s.step + 1} / ${setup.steps.length}` : '实验完成') +
       `<div class="wk-lab"><div class="wk-progress" aria-hidden="true">${bar}</div>${display(s)}</div>` +
-      explain(t ? `下一步　<strong>${t[2]}</strong>。${s.step ? '可以切换选项，回看刚才的变化。' : '先做预测，再点选项验证。'}` : '本课实验已完成。接着读原理、运行代码，或直接开始随堂测验。');
+      explain(tip);
   }
   function summary() {
     const lines = [];

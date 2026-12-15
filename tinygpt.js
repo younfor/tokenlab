@@ -128,8 +128,10 @@ const TinyGPT = (() => {
   function compare(w, causal) {
     const a = forward(w, '小猫吃鱼', causal);
     const b = forward(w, '小猫吃草', causal);
-    const delta = Math.max(...a.out.slice(0, 3).flatMap((x, i) => x.map((v, j) => Math.abs(v - b.out[i][j]))));
-    return { a, b, delta };
+    const rowDeltas = a.out.slice(0, 3).map((row, i) =>
+      Math.max(...row.map((v, j) => Math.abs(v - b.out[i][j]))));
+    const delta = Math.max(...rowDeltas);
+    return { a, b, delta, maxRow: rowDeltas.indexOf(delta) };
   }
   function batch(w, grads = null) {
     const probs = [];
