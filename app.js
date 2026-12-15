@@ -1,6 +1,6 @@
 'use strict';
 const $ = (q) => document.querySelector(q);
-course.push(attentionLesson, multiHeadLesson);
+course.push(attentionLesson, multiHeadLesson, ...weekTwo);
 const firstWeekDone = () => state.done.filter((i) => i < 7).length;
 const glyph = {
   focus: 'M9 3H4v5M15 3h5v5M4 16v5h5m6 0h5v-5M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
@@ -128,9 +128,9 @@ function drawTop() {
   theme();
   sidebar();
   hero();
-  const weekTwo = state.day >= 7;
-  document.body.classList.toggle('attention-week', weekTwo);
-  $('.crumb b').textContent = weekTwo ? '第二周' : '第一周';
+  const isSecondWeek = state.day >= 7;
+  document.body.classList.toggle('attention-week', isSecondWeek);
+  $('.crumb b').textContent = isSecondWeek ? '第二周' : '第一周';
   $('#rail').setAttribute('aria-label', '课程目录');
   const focusItem = $('.lesson.on');
   if (
@@ -138,7 +138,8 @@ function drawTop() {
     focusItem.offsetTop + focusItem.offsetHeight > $('#rail').scrollTop + $('#rail').clientHeight
   )
     $('#rail').scrollTop = focusItem.offsetTop + focusItem.offsetHeight - $('#rail').clientHeight + 14;
-  if (focusItem && focusItem.offsetTop < $('#rail').scrollTop) $('#rail').scrollTop = 0;
+  if (focusItem && focusItem.offsetTop < $('#rail').scrollTop)
+    $('#rail').scrollTop = state.day < 2 ? 0 : Math.max(0, focusItem.offsetTop - 42);
   $('#tabs').innerHTML = tabs
     .map(
       ([ic, label], i) =>
@@ -196,7 +197,8 @@ function footer() {
     return;
   }
   if (k === 0) {
-    if (d === 8) {
+    if (d >= 9) right = Workshop.next();
+    else if (d === 8) {
       const [action, value, label] = nextHeadAction(currentHeads());
       right = btn(action, label, '', 'primary', 'data-value="' + value + '"');
     } else if (d === 7) right = btn('nextAttention', attentionPrompt());
@@ -290,12 +292,18 @@ const tasks = [
   '按顺序完成一次训练循环',
   '切换小动物、调节查询强度，然后关闭再打开因果遮罩。',
   '换一次动作，比较两个候选的分数，再分别关闭 A 头和 B 头，最后恢复两个头。',
+  '断开直连，子层系数调到 0，再恢复直连。',
+  '把所有数加 10，换成相同的数，再还原输入。',
+  '打开 ReLU，输入取反，再关闭 ReLU。',
+  '接上前馈层，替换句尾做对照，再关闭和恢复遮罩。',
+  '对比第 1、30、120 步，再固定权重切换到“小兔吃”。',
 ];
 function tried() {
   state.tried[state.day] = true;
   save();
 }
 function experiment() {
+  if (state.day >= 9) return Workshop.render();
   return [tokensUI, predictUI, lossUI, updateUI, trainingUI, generationUI, orderUI, attentionUI, multiHeadUI][state.day]();
 }
 function chartBars(probs, target) {
@@ -547,8 +555,8 @@ function quizPage() {
 }
 function successUI() {
   const n = state.day,
-    all = n < 7 && firstWeekDone() === 7;
-  return `<div class="success"><div class="award">${icon('cup')}</div><h2>${all ? '第一周已完成！' : '第 ' + (n + 1) + ' 课完成！'}</h2>
+    all = n < 7 ? firstWeekDone() === 7 : course.slice(7).every((_, i) => state.done.includes(i + 7));
+  return `<div class="success"><div class="award">${icon('cup')}</div><h2>${all ? (n < 7 ? '第一周已完成！' : '第二周已完成！') : '第 ' + (n + 1) + ' 课完成！'}</h2>
  <p>${state.scores[n] ?? 0} / ${course[n].quiz.length} 题一次答对，所有题目已订正。</p>
  <div class="actionrow">${btn('redo', '再测一次', 'reset', 'plain')}${all || n >= 6 ? btn('report', '学习报告', 'note', 'plain') : ''}${n < course.length - 1 ? btn('nextDay', '继续学习 · ' + course[n + 1].name) : btn('notes', '记下实验结论', 'pen')}</div></div>`;
 }
@@ -571,7 +579,7 @@ function notes(n = state.day) {
 function report() {
   modal(
     '学习报告',
-    `<div class="summaryscore"><strong>${state.done.length}</strong> / ${course.length} 课已完成</div>${statsHtml()}${historyTable()}
+    `<div class="summaryscore"><strong>${state.done.length}</strong> / ${course.length} 课已完成</div>${statsHtml()}${historyTable()}${Workshop.report()}
  ${course.map((l, i) => `<button class="reportline" data-act="returnDay" data-value="${i}">${icon(state.done.includes(i) ? 'check' : 'circle')}${l.name}<small>${state.done.includes(i) ? '已通过' : state.tried[i] ? '待测验' : '待练习'}</small></button>`).join('')}
  <div class="actionrow">${btn('notes', '补充笔记', 'pen', 'plain')}${btn('export', '导出 Markdown', 'save')}</div>
  <p class="fine">这里只记录网页实验。独立完成 PyTorch 脚本后，再把结果写进你的学习仓库。</p>`,
@@ -581,14 +589,15 @@ const publicPlans = ["用一小段文本训练 GPT，分别记录第 0、100、5
 function map() {
   modal(
     '八周学习路线',
-    `<p>第 1 至 ${course.length} 课可以直接动手实验。展开后续周次，查看学习目标。</p>
+    `<p>前两周共 ${course.length} 课，可以直接动手实验。展开后续周次，查看学习目标。</p>
  ${roadmap
    .map((title, i) => {
      if (i < 2) {
        if (i === 0)
          return `<button class="reportline" data-act="returnDay" data-value="${Math.min(state.day, 6)}"><b>01</b>${title}<small>${firstWeekDone()} / 7 课</small></button>`;
-       return course.slice(7).map((lesson, n) =>
-         `<button class="reportline" data-act="returnDay" data-value="${7 + n}"><b>02</b>第 ${8 + n} 课 · ${lesson.name}<small>${state.done.includes(7 + n) ? '已完成' : '进入'}</small></button>`
+       return `<h3 class="wk-road">第 2 周 · 从自注意力到迷你 GPT <small>${state.done.filter((i) => i >= 7).length} / 7</small></h3>` +
+         course.slice(7).map((lesson, n) =>
+         `<button class="reportline" data-act="returnDay" data-value="${7 + n}"><b>${two(8 + n)}</b>${lesson.name}<small>${state.done.includes(7 + n) ? '已完成' : '进入'}</small></button>`
        ).join('');
      }
      return `<details class="future"><summary class="reportline"><b>${two(i + 1)}</b>${title}<small>学习目标</small></summary><p>${publicPlans[i-2]}</p></details>`;
@@ -618,12 +627,13 @@ function exportNotes() {
     .join('\n\n');
   download(
     'TokenLab-学习记录.md',
-    `# 训练与推理入门 · 网页实验\n\n已完成 ${state.done.length}/${course.length} 课。\n\n${statsText()}${historyMarkdown()}${maskSummary()}${headSummary()}\n\n${notes}\n`,
+    `# 训练与推理入门 · 网页实验\n\n已完成 ${state.done.length}/${course.length} 课。\n\n${statsText()}${historyMarkdown()}${maskSummary()}${headSummary()}${Workshop.summary()}\n\n${notes}\n`,
     'text/markdown',
   );
 }
 function reset() {
   halt();
+  if (state.day >= 9) Workshop.reset();
   switch (state.day) {
     case 0:
       state.step = {};
@@ -704,6 +714,10 @@ document.addEventListener('click', (e) => {
   const id = item.dataset.act,
     i = Number(item.dataset.value);
   switch (id) {
+    case 'workshop':
+    case 'taskStep':
+      Workshop.act(item.dataset.field, i);
+      break;
     case 'subject':
     case 'verb':
     case 'headStep':
