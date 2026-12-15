@@ -95,22 +95,41 @@ function theme() {
   $('#theme').innerHTML = icon(state.dark ? 'sun' : 'moon');
   $('#theme').setAttribute('aria-label', state.dark ? '切换浅色模式' : '切换深色模式');
 }
+const narrowScreen = window.matchMedia('(max-width: 860px)');
+const weekLabels = ['训练基础', '自注意力'];
+function weekList(week, open, inMap = false) {
+  const start = week * 7;
+  const lessons = course.slice(start, start + 7);
+  const count = lessons.filter((_, i) => state.done.includes(start + i)).length;
+  const links = lessons.map((lesson, i) => {
+    const d = start + i;
+    const current = d === state.day;
+    const passed = state.done.includes(d);
+    const body = `<small>${two(d + 1)}</small><span>${lesson.name}</span>${passed ? icon('check') : ''}`;
+    const attrs = `class="lesson${current ? ' on' : ''}" ${current ? 'aria-current="page"' : ''}
+      aria-label="第 ${d + 1} 课 ${lesson.name}${passed ? '，已完成' : ''}"`;
+    return inMap
+      ? `<button ${attrs} data-act="returnDay" data-value="${d}">${body}</button>`
+      : `<a href="#day${d + 1}" ${attrs}>${body}</a>`;
+  }).join('');
+  return `<details class="course-week" name="${inMap ? 'map' : 'rail'}-weeks" data-week="${week}" ${open ? 'open' : ''}>
+    <summary>${inMap ? `<b>${two(week + 1)}</b>` : `第 ${week + 1} 周 · `}${weekLabels[week]}<small>${count}/${lessons.length}</small>${icon('down')}</summary>
+    <div class="week-links">${links}</div></details>`;
+}
 function sidebar() {
   const done = state.done.length;
-  $('#rail').innerHTML = `<div class="railhead"><div class="course-title">训练与推理入门</div>
-  <div class="progress"><span>课程进度</span><span><b>${done}</b> / ${course.length} 课</span></div>
-  <div class="track"><div style="width:${(100 * done) / course.length}%"></div></div></div>
-  <div class="navtitle">第一周 · 基础训练</div>
-  <nav aria-label="切换课次" class="lessons">${course
-    .map(
-      (
-        l,
-        i,
-      ) => `${i === 7 ? '<div class="lesson-break">第二周 · 自注意力</div>' : ''}<a href="#day${i + 1}" class="lesson ${i === state.day ? 'on' : ''} ${state.done.includes(i) ? 'done' : ''}" ${i === state.day ? 'aria-current="page"' : ''}>
-    <div class="nav-ic">${icon(l.icon)}</div><div><small>DAY ${two(i + 1)}</small><span>${l.name}</span></div><div class="indicator">${state.done.includes(i) ? icon('check') : ''}</div></a>`,
-    )
-    .join('')}</nav>
-  <div class="rail-end"><a href="${repo}" target="_blank" rel="noopener">${icon('git')} GitHub 课堂源码</a></div>`;
+  const rail = $('#rail');
+  // Preserve a manually folded week while working within a lesson.
+  const active = rail.dataset.day === String(state.day)
+    ? Number(rail.querySelector('details[open]')?.dataset.week)
+    : Math.floor(state.day / 7);
+  rail.dataset.day = state.day;
+  rail.innerHTML = `<div class="railhead">
+    <div class="progress"><span>课程进度</span><span><b>${done}</b> / ${course.length} 课</span></div>
+    <div class="track"><div style="width:${(100 * done) / course.length}%"></div></div></div>
+    <nav aria-label="切换课次">${weekLabels.map((_, i) => weekList(i, active === i)).join('')}</nav>
+    <div class="rail-end"><a href="${repo}" target="_blank" rel="noopener">${icon('git')} GitHub 课堂源码</a></div>`;
+  syncMenu();
 }
 const tabs = [
   ['lab', '互动实验'],
@@ -131,15 +150,13 @@ function drawTop() {
   const isSecondWeek = state.day >= 7;
   document.body.classList.toggle('attention-week', isSecondWeek);
   $('.crumb b').textContent = isSecondWeek ? '第二周' : '第一周';
-  $('#rail').setAttribute('aria-label', '课程目录');
   const focusItem = $('.lesson.on');
-  if (
-    focusItem &&
-    focusItem.offsetTop + focusItem.offsetHeight > $('#rail').scrollTop + $('#rail').clientHeight
-  )
-    $('#rail').scrollTop = focusItem.offsetTop + focusItem.offsetHeight - $('#rail').clientHeight + 14;
-  if (focusItem && focusItem.offsetTop < $('#rail').scrollTop)
-    $('#rail').scrollTop = state.day < 2 ? 0 : Math.max(0, focusItem.offsetTop - 42);
+  if (focusItem?.offsetHeight) {
+    const rail = $('#rail');
+    const bottom = focusItem.offsetTop + focusItem.offsetHeight;
+    if (bottom > rail.scrollTop + rail.clientHeight) rail.scrollTop = bottom - rail.clientHeight + 12;
+    if (focusItem.offsetTop < rail.scrollTop) rail.scrollTop = Math.max(0, focusItem.offsetTop - 42);
+  }
   $('#tabs').innerHTML = tabs
     .map(
       ([ic, label], i) =>
@@ -589,17 +606,10 @@ const publicPlans = ["用一小段文本训练 GPT，分别记录第 0、100、5
 function map() {
   modal(
     '八周学习路线',
-    `<p>前两周共 ${course.length} 课，可以直接动手实验。展开后续周次，查看学习目标。</p>
+    `<p>前两周共 ${course.length} 课。展开后续周次，查看学习目标。</p>
  ${roadmap
    .map((title, i) => {
-     if (i < 2) {
-       if (i === 0)
-         return `<button class="reportline" data-act="returnDay" data-value="${Math.min(state.day, 6)}"><b>01</b>${title}<small>${firstWeekDone()} / 7 课</small></button>`;
-       return `<h3 class="wk-road">第 2 周 · 从自注意力到迷你 GPT <small>${state.done.filter((i) => i >= 7).length} / 7</small></h3>` +
-         course.slice(7).map((lesson, n) =>
-         `<button class="reportline" data-act="returnDay" data-value="${7 + n}"><b>${two(8 + n)}</b>${lesson.name}<small>${state.done.includes(7 + n) ? '已完成' : '进入'}</small></button>`
-       ).join('');
-     }
+     if (i < weekLabels.length) return weekList(i, false, true);
      return `<details class="future"><summary class="reportline"><b>${two(i + 1)}</b>${title}<small>学习目标</small></summary><p>${publicPlans[i-2]}</p></details>`;
    })
    .join('')}<div class="actionrow">${btn('report', '学习报告', 'chart', 'soft')}</div>`,
@@ -677,11 +687,29 @@ function reset() {
   save();
   render();
 }
+function syncMenu() {
+  const drawerOpen = narrowScreen.matches && $('#rail').classList.contains('visible');
+  const expanded = narrowScreen.matches ? drawerOpen : !state.railClosed;
+  document.body.classList.toggle('rail-closed', !narrowScreen.matches && !expanded);
+  document.body.classList.toggle('navopen', drawerOpen);
+  $('#shade').hidden = !drawerOpen;
+  const button = $('#menu');
+  button.title = expanded ? '收起课程目录' : '打开课程目录';
+  button.setAttribute('aria-label', button.title);
+  button.setAttribute('aria-expanded', String(expanded));
+}
 function closeMenu() {
   $('#rail').classList.remove('visible');
-  $('#shade').hidden = true;
-  document.body.classList.remove('navopen');
-  $('#menu').setAttribute('aria-expanded', 'false');
+  syncMenu();
+}
+function toggleMenu() {
+  if (narrowScreen.matches) {
+    $('#rail').classList.toggle('visible');
+  } else {
+    state.railClosed = !state.railClosed;
+    save();
+  }
+  syncMenu();
 }
 function moveStage(i) {
   if (i === 1 && !stage && (!state.step.ran || draftText !== undefined)) {
@@ -738,14 +766,7 @@ document.addEventListener('click', (e) => {
       save();
       break;
     case 'menu':
-      if ($('#rail').classList.contains('visible')) {
-        closeMenu();
-        break;
-      }
-      $('#rail').classList.add('visible');
-      $('#shade').hidden = false;
-      document.body.classList.add('navopen');
-      item.setAttribute('aria-expanded', 'true');
+      toggleMenu();
       break;
     case 'closeMenu':
       closeMenu();
@@ -1284,8 +1305,6 @@ if (fromHash() !== null && fromHash() !== state.day) {
   save();
 }
 if (!location.hash) history.replaceState(null, '', '#day' + (state.day + 1));
-window.addEventListener('resize', () => {
-  if (innerWidth > 860) closeMenu();
-});
+narrowScreen.addEventListener('change', closeMenu);
 render();
 if (!canStore) toast('浏览器没有开放存储权限，请及时导出笔记');
