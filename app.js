@@ -1,7 +1,7 @@
 'use strict';
 const $ = (q) => document.querySelector(q);
-course.push(attentionLesson, multiHeadLesson, ...weekTwo, ...weekThree);
-const weekName = n => ['第一周', '第二周', '第三周'][Math.floor(n / 7)];
+course.push(attentionLesson, multiHeadLesson, ...weekTwo, ...weekThree, ...weekFour);
+const weekName = n => ['第一周', '第二周', '第三周', '第四周'][Math.floor(n / 7)];
 const glyph = {
   focus: 'M9 3H4v5M15 3h5v5M4 16v5h5m6 0h5v-5M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
   split: 'M4 5h16M4 19h16M7 8v8M17 8v8M4 12h6M14 12h6',
@@ -96,7 +96,7 @@ function theme() {
   $('#theme').setAttribute('aria-label', state.dark ? '切换浅色模式' : '切换深色模式');
 }
 const narrowScreen = window.matchMedia('(max-width: 860px)');
-const weekLabels = ['训练基础', '自注意力', '预训练'];
+const weekLabels = ['训练基础', '自注意力', '预训练', '模型评测'];
 function weekList(week, open, inMap = false) {
   const start = week * 7;
   const lessons = course.slice(start, start + 7);
@@ -148,6 +148,7 @@ function drawTop() {
   sidebar();
   hero();
   document.body.classList.toggle('attention-week', state.day >= 7);
+  document.body.classList.toggle('routing-week', state.day >= 21);
   $('.crumb b').textContent = weekName(state.day);
   const focusItem = $('.lesson.on');
   if (focusItem?.offsetHeight) {
@@ -213,7 +214,8 @@ function footer() {
     return;
   }
   if (k === 0) {
-    if (d >= 14) right = Pretrain.next();
+    if (d >= 21) right = RouteLab.next();
+    else if (d >= 14) right = Pretrain.next();
     else if (d >= 9) right = Workshop.next();
     else if (d === 8) {
       const [action, value, label] = nextHeadAction(currentHeads());
@@ -260,6 +262,7 @@ function principles() {
   );
 }
 function py() {
+  if (state.day >= 21) return RouteBook.source(state.day + 1);
   if (state.day >= 14) return Notebook.source(state.day + 1);
   return course[state.day].code.replace(
     'lr=1.0',
@@ -276,6 +279,7 @@ function highlight(text) {
     .join('');
 }
 function codePage() {
+  if (state.day >= 21) return RouteLab.codePage();
   if (state.day >= 14) return Pretrain.codePage();
   const l = course[state.day];
   return (
@@ -317,12 +321,14 @@ const tasks = [
   '接上前馈层，替换句尾做对照，再关闭和恢复遮罩。',
   '对比第 1、30、120 步，再固定权重切换到“小兔吃”。',
   ...weekThree.map(lesson => '按顺序完成实验，最后点击“' + lesson.steps.at(-1) + '”。'),
+  ...weekFour.map((lesson,i) => i===3 ? '为三条消息依次选择处理方式。' : '按顺序完成实验，最后点击“' + lesson.steps.at(-1) + '”。'),
 ];
 function tried() {
   state.tried[state.day] = true;
   save();
 }
 function experiment() {
+  if (state.day >= 21) return RouteLab.view();
   if (state.day >= 14) return Pretrain.render();
   if (state.day >= 9) return Workshop.render();
   return [tokensUI, predictUI, lossUI, updateUI, trainingUI, generationUI, orderUI, attentionUI, multiHeadUI][state.day]();
@@ -601,7 +607,7 @@ function notes(n = state.day) {
 function report() {
   modal(
     '学习报告',
-    `<div class="summaryscore"><strong>${state.done.length}</strong> / ${course.length} 课已完成</div>${statsHtml()}${historyTable()}${Workshop.report()}${Pretrain.report()}
+    `<div class="summaryscore"><strong>${state.done.length}</strong> / ${course.length} 课已完成</div>${statsHtml()}${historyTable()}${Workshop.report()}${Pretrain.report()}${RouteLab.report()}
  ${course.map((l, i) => `<button class="reportline" data-act="returnDay" data-value="${i}">${icon(state.done.includes(i) ? 'check' : 'circle')}${l.name}<small>${state.done.includes(i) ? '已通过' : state.tried[i] ? '待测验' : '待练习'}</small></button>`).join('')}
  <div class="actionrow">${btn('notes', '补充笔记', 'pen', 'plain')}${btn('export', '导出 Markdown', 'save')}</div>
  <p class="fine">这里只记录网页实验。运行 PyTorch 代码后，可以把实际结果写进笔记。</p>`,
@@ -611,7 +617,7 @@ const publicPlans = ["用一小段文本训练 GPT，分别记录第 0、100、5
 function map() {
   modal(
     '八周学习路线',
-    `<p>前三周共 ${course.length} 课。展开后续周次，查看学习目标。</p>
+    `<p>前四周共 ${course.length} 课。展开后续周次，查看学习目标。</p>
  ${roadmap
    .map((title, i) => {
      if (i < weekLabels.length) return weekList(i, false, true);
@@ -642,13 +648,14 @@ function exportNotes() {
     .join('\n\n');
   download(
     'TokenLab-学习记录.md',
-    `# 训练与推理入门 · 网页实验\n\n已完成 ${state.done.length}/${course.length} 课。\n\n${statsText()}${historyMarkdown()}${maskSummary()}${headSummary()}${Workshop.summary()}${Pretrain.summary()}\n\n${notes}\n`,
+    `# 训练与推理入门 · 网页实验\n\n已完成 ${state.done.length}/${course.length} 课。\n\n${statsText()}${historyMarkdown()}${maskSummary()}${headSummary()}${Workshop.summary()}${Pretrain.summary()}${RouteLab.summary()}\n\n${notes}\n`,
     'text/markdown',
   );
 }
 function reset() {
   halt();
-  if (state.day >= 14) Pretrain.reset();
+  if (state.day >= 21) RouteLab.reset();
+  else if (state.day >= 14) Pretrain.reset();
   else if (state.day >= 9) Workshop.reset();
   switch (state.day) {
     case 0:
@@ -748,6 +755,15 @@ document.addEventListener('click', (e) => {
   const id = item.dataset.act,
     i = Number(item.dataset.value);
   switch (id) {
+    case 'route':
+      RouteLab.move(item.dataset.field, i);
+      break;
+    case 'routeBook':
+      download(RouteBook.file, JSON.stringify(RouteBook.notebook(), null, 1) + '\n', 'application/x-ipynb+json');
+      break;
+    case 'routeSave':
+      RouteLab.exportRun();
+      break;
     case 'ptNext':
     case 'ptStep':
     case 'ptOption':
@@ -1327,6 +1343,9 @@ if (entry.searchParams.get('guide') === 'mac' && fromHash() >= 14) {
   history.replaceState(null, '', entry);
 }
 if (!location.hash) history.replaceState(null, '', '#day' + (state.day + 1));
+document.addEventListener('change', event => {
+  if (event.target.id === 'route-file') RouteLab.importFile(event.target.files[0]);
+});
 narrowScreen.addEventListener('change', closeMenu);
 render();
 if (!canStore) toast('浏览器没有开放存储权限，请及时导出笔记');
