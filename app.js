@@ -1,7 +1,7 @@
 'use strict';
 const $ = (q) => document.querySelector(q);
-course.push(attentionLesson, multiHeadLesson, ...weekTwo);
-const firstWeekDone = () => state.done.filter((i) => i < 7).length;
+course.push(attentionLesson, multiHeadLesson, ...weekTwo, ...weekThree);
+const weekName = n => ['第一周', '第二周', '第三周'][Math.floor(n / 7)];
 const glyph = {
   focus: 'M9 3H4v5M15 3h5v5M4 16v5h5m6 0h5v-5M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
   split: 'M4 5h16M4 19h16M7 8v8M17 8v8M4 12h6M14 12h6',
@@ -96,7 +96,7 @@ function theme() {
   $('#theme').setAttribute('aria-label', state.dark ? '切换浅色模式' : '切换深色模式');
 }
 const narrowScreen = window.matchMedia('(max-width: 860px)');
-const weekLabels = ['训练基础', '自注意力'];
+const weekLabels = ['训练基础', '自注意力', '预训练'];
 function weekList(week, open, inMap = false) {
   const start = week * 7;
   const lessons = course.slice(start, start + 7);
@@ -147,9 +147,8 @@ function drawTop() {
   theme();
   sidebar();
   hero();
-  const isSecondWeek = state.day >= 7;
-  document.body.classList.toggle('attention-week', isSecondWeek);
-  $('.crumb b').textContent = isSecondWeek ? '第二周' : '第一周';
+  document.body.classList.toggle('attention-week', state.day >= 7);
+  $('.crumb b').textContent = weekName(state.day);
   const focusItem = $('.lesson.on');
   if (focusItem?.offsetHeight) {
     const rail = $('#rail');
@@ -214,7 +213,8 @@ function footer() {
     return;
   }
   if (k === 0) {
-    if (d >= 9) right = Workshop.next();
+    if (d >= 14) right = Pretrain.next();
+    else if (d >= 9) right = Workshop.next();
     else if (d === 8) {
       const [action, value, label] = nextHeadAction(currentHeads());
       right = btn(action, label, '', 'primary', 'data-value="' + value + '"');
@@ -260,6 +260,7 @@ function principles() {
   );
 }
 function py() {
+  if (state.day >= 14) return Notebook.source(state.day + 1);
   return course[state.day].code.replace(
     'lr=1.0',
     'lr=' + Number(state.day === 4 ? state.lr : (state.lastLR ?? 1)).toFixed(1),
@@ -275,6 +276,7 @@ function highlight(text) {
     .join('');
 }
 function codePage() {
+  if (state.day >= 14) return Pretrain.codePage();
   const l = course[state.day];
   return (
     head('用 PyTorch 复现', l.codeInfo, '', '') +
@@ -314,12 +316,14 @@ const tasks = [
   '打开 ReLU，输入取反，再关闭 ReLU。',
   '接上前馈层，替换句尾做对照，再关闭和恢复遮罩。',
   '对比第 1、30、120 步，再固定权重切换到“小兔吃”。',
+  ...weekThree.map(lesson => '按顺序完成实验，最后点击“' + lesson.steps.at(-1) + '”。'),
 ];
 function tried() {
   state.tried[state.day] = true;
   save();
 }
 function experiment() {
+  if (state.day >= 14) return Pretrain.render();
   if (state.day >= 9) return Workshop.render();
   return [tokensUI, predictUI, lossUI, updateUI, trainingUI, generationUI, orderUI, attentionUI, multiHeadUI][state.day]();
 }
@@ -572,8 +576,9 @@ function quizPage() {
 }
 function successUI() {
   const n = state.day,
-    all = n < 7 ? firstWeekDone() === 7 : course.slice(7).every((_, i) => state.done.includes(i + 7));
-  return `<div class="success"><div class="award">${icon('cup')}</div><h2>${all ? (n < 7 ? '第一周已完成！' : '第二周已完成！') : '第 ' + (n + 1) + ' 课完成！'}</h2>
+    start = Math.floor(n / 7) * 7,
+    all = course.slice(start, start + 7).every((_, i) => state.done.includes(i + start));
+  return `<div class="success"><div class="award">${icon('cup')}</div><h2>${all ? weekName(n) + '已完成！' : '第 ' + (n + 1) + ' 课完成！'}</h2>
  <p>${state.scores[n] ?? 0} / ${course[n].quiz.length} 题一次答对，所有题目已订正。</p>
  <div class="actionrow">${btn('redo', '再测一次', 'reset', 'plain')}${all || n >= 6 ? btn('report', '学习报告', 'note', 'plain') : ''}${n < course.length - 1 ? btn('nextDay', '继续学习 · ' + course[n + 1].name) : btn('notes', '记下实验结论', 'pen')}</div></div>`;
 }
@@ -596,17 +601,17 @@ function notes(n = state.day) {
 function report() {
   modal(
     '学习报告',
-    `<div class="summaryscore"><strong>${state.done.length}</strong> / ${course.length} 课已完成</div>${statsHtml()}${historyTable()}${Workshop.report()}
+    `<div class="summaryscore"><strong>${state.done.length}</strong> / ${course.length} 课已完成</div>${statsHtml()}${historyTable()}${Workshop.report()}${Pretrain.report()}
  ${course.map((l, i) => `<button class="reportline" data-act="returnDay" data-value="${i}">${icon(state.done.includes(i) ? 'check' : 'circle')}${l.name}<small>${state.done.includes(i) ? '已通过' : state.tried[i] ? '待测验' : '待练习'}</small></button>`).join('')}
  <div class="actionrow">${btn('notes', '补充笔记', 'pen', 'plain')}${btn('export', '导出 Markdown', 'save')}</div>
- <p class="fine">这里只记录网页实验。独立完成 PyTorch 脚本后，再把结果写进你的学习仓库。</p>`,
+ <p class="fine">这里只记录网页实验。运行 PyTorch 代码后，可以把实际结果写进笔记。</p>`,
   );
 }
 const publicPlans = ["用一小段文本训练 GPT，分别记录第 0、100、500 步的生成结果和验证损失。试着保存检查点，重启后再训练 10 步。","固定模型和验证集，对比只给规则、增加示例这两种提示。记录命中数、非法回答和每类 F1，保留一条错例。","先用少量样本检查训练循环，再用 LoRA 微调。保持提示不变，比较开启和关闭适配器的结果。","在量化底座上训练 LoRA。保持有效批量不变，比较两组微批次的峰值内存和每秒训练的 token 数。","给小模型加入 KV 缓存，逐步核对输出分数。预热后分别测首个 token 的等待时间、生成速度和内存。","先锁定候选方案，再用独立测试集验收。对比单路和并发请求，解释你会选哪一版，以及它还有哪些局限。"];
 function map() {
   modal(
     '八周学习路线',
-    `<p>前两周共 ${course.length} 课。展开后续周次，查看学习目标。</p>
+    `<p>前三周共 ${course.length} 课。展开后续周次，查看学习目标。</p>
  ${roadmap
    .map((title, i) => {
      if (i < weekLabels.length) return weekList(i, false, true);
@@ -637,13 +642,14 @@ function exportNotes() {
     .join('\n\n');
   download(
     'TokenLab-学习记录.md',
-    `# 训练与推理入门 · 网页实验\n\n已完成 ${state.done.length}/${course.length} 课。\n\n${statsText()}${historyMarkdown()}${maskSummary()}${headSummary()}${Workshop.summary()}\n\n${notes}\n`,
+    `# 训练与推理入门 · 网页实验\n\n已完成 ${state.done.length}/${course.length} 课。\n\n${statsText()}${historyMarkdown()}${maskSummary()}${headSummary()}${Workshop.summary()}${Pretrain.summary()}\n\n${notes}\n`,
     'text/markdown',
   );
 }
 function reset() {
   halt();
-  if (state.day >= 9) Workshop.reset();
+  if (state.day >= 14) Pretrain.reset();
+  else if (state.day >= 9) Workshop.reset();
   switch (state.day) {
     case 0:
       state.step = {};
@@ -742,6 +748,14 @@ document.addEventListener('click', (e) => {
   const id = item.dataset.act,
     i = Number(item.dataset.value);
   switch (id) {
+    case 'ptNext':
+    case 'ptStep':
+    case 'ptOption':
+      Pretrain.move(id, item.dataset.field, i);
+      break;
+    case 'ptDownload':
+      download(Notebook.file, JSON.stringify(Notebook.notebook(), null, 1), 'application/x-ipynb+json');
+      break;
     case 'workshop':
     case 'taskStep':
       Workshop.act(item.dataset.field, i);

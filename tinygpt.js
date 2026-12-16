@@ -145,8 +145,8 @@ const TinyGPT = (() => {
     }
     return { probs, loss };
   }
-  function train(steps, lr = 0.15) {
-    const w = init();
+  // Resume from a mutable copy of the saved weights when supplied.
+  function train(steps, lr = 0.15, w = init()) {
     const history = [];
     for (let step = 0; step < steps; step++) {
       const g = zeros();
