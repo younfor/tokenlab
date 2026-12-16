@@ -37,11 +37,24 @@ tr, va = stream(train), stream(valid)
 example = encode(train[0])
 print("词表", V, "输入", decode(example[:4]), "目标", decode(example[1:5]))`],
 
-    [16, '拼装四层 GPT', '先看参数量和输出形状。把最后一个字换掉，前面的输出应该不变。', String.raw`D, H, L, T, B = 256, 4, 4, 128, 4
-device = "cuda" if torch.cuda.is_available() else "cpu"
+    [16, '拼装四层 GPT', '在 Mac 上保留 DEVICE = "auto"。看输出中的 mps（Apple GPU），再看参数量和输出形状。要切换设备，改完后重启内核并从头运行。', String.raw`D, H, L, T, B = 256, 4, 4, 128, 4
+# auto 自动选设备。要指定设备，可改成 "mps"、"cuda" 或 "cpu"。
+DEVICE = "auto"
+
+def choose_device(requested):
+    available = {"mps": torch.backends.mps.is_available(),
+                 "cuda": torch.cuda.is_available(), "cpu": True}
+    if requested == "auto":
+        return next(name for name, ready in available.items() if ready)
+    if not available.get(requested):
+        raise RuntimeError(f"{requested} 不可用，请检查 PyTorch 环境，或先用 cpu")
+    return requested
+
+device = choose_device(DEVICE)
 if device == "cpu":
     torch.set_num_threads(min(torch.get_num_threads(), 4))
-print("设备", torch.cuda.get_device_name(0) if device == "cuda" else "CPU")
+label = {"mps": "Apple GPU", "cpu": "CPU", "cuda": "NVIDIA GPU"}
+print("设备", device, label[device], "· PyTorch", torch.__version__)
 
 class GPT(nn.Module):
     def __init__(self):
@@ -65,24 +78,24 @@ class GPT(nn.Module):
 
 torch.manual_seed(42)
 probe = GPT().to(device)
-print("参数量", sum(p.numel() for p in probe.parameters()))
+print("模型位置", next(probe.parameters()).device, "参数量", sum(p.numel() for p in probe.parameters()))
 with torch.no_grad():
     a = probe(encode("小猫吃鱼")[None].to(device))
     b = probe(encode("小猫吃草")[None].to(device))
     print("分数形状", a.shape)
     torch.testing.assert_close(a[:, :3], b[:, :3], atol=1e-5, rtol=1e-5)`],
 
-    [17, '看懂一次更新', '用一个参数做二选一。这个例子独立于 GPT，不会改动它的权重。', String.raw`score = nn.Parameter(torch.tensor(0.0))
+    [17, '看懂一次更新', '用一个参数做二选一。这个例子独立于 GPT，沿用第 16 课选好的设备，不会改动 GPT 的权重。', String.raw`score = nn.Parameter(torch.tensor(0.0, device=device))
 sgd = torch.optim.SGD([score], lr=1.0)
 sgd.zero_grad(set_to_none=True)
-loss = F.binary_cross_entropy_with_logits(score, torch.tensor(1.0))
+loss = F.binary_cross_entropy_with_logits(score, torch.ones_like(score))
 print("更新前，鱼的概率", score.sigmoid().item())
 loss.backward()
 print("梯度", score.grad.item(), "分数仍是", score.item())
 sgd.step()
 print("更新后，鱼的概率", score.sigmoid().item())`],
 
-    [18, '用同一把尺子评估', '如果想用 GPU，先在 Colab 选择 GPU 运行时并重跑前面的单元，核对第 16 课打印的设备。本节开始用 AdamW。', String.raw`LR = 0.0005
+    [18, '用同一把尺子评估', '在 Mac 上直接运行。下面的训练单元会打印三个设备位置，应该都以 mps 开头。若用 Colab，在选择 GPU 后从头重跑。', String.raw`LR = 0.0005
 def new_run():
     torch.manual_seed(42)
     net = GPT().to(device)
@@ -95,6 +108,12 @@ def batch(data, starts):
 
 def objective(net, x, y):
     return F.cross_entropy(net(x).flatten(0, 1), y.flatten())
+
+def show_devices(net):
+    x, y = batch(tr, torch.arange(B))
+    weight = next(net.parameters())
+    print("模型", weight.device, "· 输入", x.device, "· 目标", y.device)
+    assert weight.device == x.device == y.device and weight.device.type == device
 
 def update(net, opt, rng):
     net.train()
@@ -128,6 +147,7 @@ if RESTART or "history" not in globals():
     model, optimizer, sampler = new_run()
     history, samples, step = [], {}, 0
     run_lr = LR
+show_devices(model)
 assert TARGET >= step and LR == run_lr, "修改配置后请从同一初值重新开始"
 def record():
     row = [step, evaluate(model, tr), evaluate(model, va)]
@@ -161,7 +181,7 @@ try:
 except ImportError:
     print("步数、训练损失、验证损失", history)`],
 
-    [20, '保存训练现场', '把本格打印的文件下载到本地，Colab 临时目录会随运行时释放。不要只保存模型权重。', String.raw`from tempfile import mkstemp
+    [20, '保存训练现场', 'Mac 上的 .pt 文件保存在当前工作目录，通常与笔记本放在一起。记下文件名，关闭前保存笔记本。用 Colab 时记得把 .pt 下载到本机。', String.raw`from tempfile import mkstemp
 import os
 fd, name = mkstemp(prefix=f"tokenlab-{step}-", suffix=".pt", dir=".")
 os.close(fd)
@@ -169,13 +189,14 @@ path = Path(name)
 torch.save(dict(model=model.state_dict(), optimizer=optimizer.state_dict(),
     sampler=sampler.get_state(), cpu_rng=torch.get_rng_state(),
     cuda_rng=torch.cuda.get_rng_state() if device == "cuda" else None,
+    mps_rng=torch.mps.get_rng_state() if device == "mps" else None,
     step=step, history=history, samples=samples, lr=run_lr,
     config=(D, H, L, T, B), vocab=vocab, train=tr, valid=va), path)
 print("已保存", path.name, "步数", step)
 print("下批起点预览", torch.randint(len(tr)-T, (B,),
     generator=torch.Generator().set_state(sampler.get_state())).tolist())`],
 
-    [20, '换一个进程再接着跑', '同一运行时可以直接运行。重启后只运行第 15、16 课和第 18 课第一格，再上传自己保存的文件，把下方的空字符串改为文件名。仅使用自己生成且可信的文件。', String.raw`filename = ""
+    [20, '换一个进程再接着跑', '刚保存完可以直接运行。重启后先运行第 15、16 课和第 18 课第一格，然后把 filename 填成自己的 .pt 文件名。在 Mac 上保留文件原位，使用 Colab 时先上传。恢复后会自动再训练 10 步。', String.raw`filename = ""
 if filename:
     path = Path(filename)
 if "path" not in globals() or not path.is_file():
@@ -191,6 +212,9 @@ sampler.set_state(saved["sampler"])
 torch.set_rng_state(saved["cpu_rng"])
 if device == "cuda" and saved["cuda_rng"] is not None:
     torch.cuda.set_rng_state(saved["cuda_rng"])
+if device == "mps" and saved.get("mps_rng") is not None:
+    torch.mps.set_rng_state(saved["mps_rng"])
+show_devices(model)
 step, history, samples = saved["step"], saved["history"], saved["samples"]
 print("恢复步数", step, "验证损失", evaluate(model, va))
 for _ in range(10):
@@ -204,6 +228,8 @@ print("续训后", history[-1])`],
     [21, '计时逐字生成', '只测单请求、批量 1，不使用 KV 缓存。先预热，再重复三次。输入提前编码并送入设备，计时不含加载、分词和网络。', String.raw`def sync():
     if device == "cuda":
         torch.cuda.synchronize()
+    elif device == "mps":
+        torch.mps.synchronize()
 
 @torch.no_grad()
 def timed(net, prompt, count=32):
@@ -239,7 +265,7 @@ for _ in range(3):
     return {
       nbformat: 4, nbformat_minor: 4,
       metadata: { kernelspec: { name: 'python3', display_name: 'Python 3', language: 'python' } },
-      cells: [cell('markdown', '# TokenLab · 从语料到推理\n\n按顺序运行。使用 PyTorch 2.x，CPU 可跑。整本默认训练 10 步再续训 10 步。需要 500 步对照时，先读第 18 课说明。所有语料都在本页。'),
+      cells: [cell('markdown', '# TokenLab · 从语料到推理\n\n第一次练习时，逐格按 **Shift + Enter** 运行到第 18 课第二格就停下。第 16 课自动选设备，在支持的 Mac 上会显示 **mps · Apple GPU**。第 18 课会列出模型、输入和目标的实际位置。\n\n**先跑 10 步**，看看验证损失和生成的句子。想继续就在同一内核里把 TARGET 改成 100，只重跑这一格。第 20 课的恢复格会另外训练 10 步。网页展示 CPU 参考结果，各设备可能略有不同。'),
         ...cells.flatMap(([day, title, tip, code]) => [
           cell('markdown', '## 第 ' + day + ' 课 · ' + title + '\n\n' + tip),
           cell('code', code),

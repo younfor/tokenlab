@@ -1318,6 +1318,14 @@ if (fromHash() !== null && fromHash() !== state.day) {
   state.tab = 0;
   save();
 }
+// A direct guide link opens the code tab once. Later reloads follow the saved tab.
+const entry = new URL(location.href);
+if (entry.searchParams.get('guide') === 'mac' && fromHash() >= 14) {
+  state.tab = 2;
+  save();
+  entry.searchParams.delete('guide');
+  history.replaceState(null, '', entry);
+}
 if (!location.hash) history.replaceState(null, '', '#day' + (state.day + 1));
 narrowScreen.addEventListener('change', closeMenu);
 render();

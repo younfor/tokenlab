@@ -115,3 +115,48 @@
   .pt-steps button { word-break: normal; }
   .pt-legend { font-size: .9rem; }
 }
+
+.pt-mac {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 18px;
+  counter-reset: mac;
+}
+.pt-mac li {
+  position: relative;
+  counter-increment: mac;
+  padding-left: 46px;
+  line-height: 1.65;
+}
+.pt-mac li::before {
+  content: counter(mac);
+  position: absolute;
+  inset: 0 auto auto 0;
+  background: var(--wash);
+  color: var(--accent2);
+  width: 32px;
+  line-height: 32px;
+  border-radius: 50%;
+  font-weight: 650;
+  text-align: center;
+}
+.pt-mac span { display: block; color: var(--sub); overflow-wrap: anywhere; }
+.pt-mac code, .pt-setup code { font-family: var(--code); font-size: .94rem; }
+.pt-device {
+  display: block;
+  width: fit-content;
+  margin-top: 9px;
+  padding: 8px 12px;
+  background: var(--greenwash);
+  border-radius: 9px;
+  color: var(--ink);
+}
+.pt-setup { margin-top: 20px; }
+.pt-setup pre { overflow-x: auto; white-space: pre; }
+@media (max-width: 500px) {
+  .pt-mac li { padding-left: 34px; }
+  .pt-mac li::before { width: 25px; line-height: 25px; }
+  .pt-device { font-size: .875rem; }
+}

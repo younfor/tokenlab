@@ -177,7 +177,7 @@ const Pretrain = (() => {
       </div>`, ['随机初始化的模型会写出不连贯的字。蓝色部分是固定提示，后面是模型自己续写的内容。',
       '10 步后，句子已经像样了，但小猫吃的是“米”。两种损失都降了，模型还要继续练。',
       '已经能接出“路边吃鱼”。这只是一个例子，检查新句子要同时看验证损失。',
-      '想自己练一次？在“PyTorch 代码”里打开整周笔记本，从头运行到第 18 课，先把目标步数留在 10。'][s.stage]];
+      '点“PyTorch 代码”查看 Mac 指引。在本机笔记本中运行到第 18 课第二格，先把目标步数留在 10。'][s.stage]];
   }
   function curve(s) {
     const run = trainingRuns[s.rate], show = s.stage > 0;
@@ -216,7 +216,7 @@ const Pretrain = (() => {
         <div>${icon('save')}<span>网页检查点</span><b>${saved?'第 100 步':'还没保存'}</b></div>
       </div>
       ${s.stage===4 ? stats(['续训损失',s.loss.toFixed(5)],['连续训练',s.reference.toFixed(5)]) : small(saved?'已保留权重、学习率和步数。此例的 SGD 没有动量。':'已在浏览器里训练 100 步。点保存，留下这一刻的权重。')}
-      </div>`, ['想象 Colab 即将断开。先把当前状态保存下来，才能从这里继续。',
+      </div>`, ['想象现在要关闭笔记本。先把当前状态保存下来，才能从这里继续。',
       '检查点已放进网页实验记录。下一步只模拟断开这个小模型，不会碰你的网络或 Colab。',
       '运行状态已清空。检查点还在，恢复时不用重新跑前 100 步。',
       '回到了第 100 步。接下来只更新 10 次，并与从头连跑 110 步的结果对照。',
@@ -290,15 +290,44 @@ const Pretrain = (() => {
   function reset() {
     delete state.pretrain[state.day];
   }
+  function macGuide(day) {
+    const focus = [
+      '运行第 15 课。先检查训练集 336 句、验证集 48 句和词表 37 项。',
+      '运行第 16 课。看到 mps 和 3,211,264 个参数，就可以继续。',
+      '运行第 17 课。确认反传后分数仍是 0，更新后“鱼”的概率约为 62%。',
+      '先运行到第 18 课第二格，保留 TARGET = 10。要到 100 步，只改 TARGET 并重跑这一格。',
+      '运行第 19 课，把自己的两条损失曲线和网页 CPU 参考曲线对照。',
+      '先保存 .pt。重启后只跑第 15、16 课和第 18 课第一格，再到第 20 课第二格填文件名，恢复并训练 10 步。',
+      '模型训练好或恢复后再运行第 21 课。先预热，然后分别记录三次首字等待和后续速度。',
+    ][day-15];
+    return `<ol class="pt-mac">
+      <li><b>打开本机笔记本</b><span>若已配置，在访达按 ⇧⌘G，输入 <code>~/TokenLab</code>，双击「启动第三周.command」。保留终端窗口。</span></li>
+      <li><b>用 Shift + Enter 逐格运行</b><span>${focus}</span></li>
+      <li><b>确认使用 Apple GPU</b><span>第 16 课自动选设备。第 18 课显示下面这行，说明模型和训练数据都在苹果 GPU 上。</span>
+      <code class="pt-device">模型 mps:0 · 输入 mps:0 · 目标 mps:0</code></li>
+    </ol>
+    <details class="pt-setup"><summary>首次配置 Mac，或没有启动文件</summary>
+      <p>已配置的电脑直接使用原来的笔记本，避免覆盖已有练习。第一次使用时先安装原生版本的 Python 3.12，下载下方的整周笔记本。在终端依次运行下面的命令。</p>
+      <pre>mkdir -p ~/TokenLab/week-03
+cd ~/TokenLab
+python3.12 -m venv .venv
+.venv/bin/python -m pip install torch numpy matplotlib jupyterlab ipykernel
+cp -n ~/Downloads/tokenlab-week3.ipynb week-03/</pre>
+      <p>以后只需执行这一行。如果下载到了其他位置，先把笔记本移到 <code>~/TokenLab/week-03</code>。</p>
+      <pre>cd ~/TokenLab/week-03 &amp;&amp; ../.venv/bin/jupyter-lab tokenlab-week3.ipynb</pre>
+      <p>看到 cpu 也能完成短练习。使用苹果芯片时，确认 JupyterLab 是从上述环境启动的，设备选项保持 <code>DEVICE = "auto"</code>。换设备后先重启内核再从头运行。</p>
+    </details>`;
+  }
   function codePage() {
     const day = state.day+1;
     const section = Notebook.cells.filter(([n])=>n===day).map(([,title,tip,code])=>
       `<p class="pt-intro">${esc(tip)}</p><div class="codebar"><span>${esc(title)}</span></div><pre class="python" tabindex="0"><code>${highlight(code)}</code></pre>`).join('');
-    return head('第三周共用一本笔记本','按顺序运行到第 '+day+' 课。下面只展示本节代码，前面定义的变量会接着用。','','')+
-      `<div class="actionrow pt-actions"><a class="btn primary" href="${Notebook.colab}" target="_blank" rel="noopener">在 Colab 打开</a>
-      ${btn('ptDownload','下载整周笔记本','save','plain')}${btn('copy','复制本课','copy','soft')}</div>`+
-      section + explain('<strong>动手练习</strong>　'+weekThree[index()].challenge) +
-      '<details><summary>没有 GPU 怎么练？</summary><p>可以在 Colab 用 CPU，或在装有 PyTorch 2.x 的 Jupyter 环境打开下载的 .ipynb 文件。先用默认 10 步检查流程。网页练习可独立完成，浏览器不会启动云端训练。</p></details>';
+    return head('在 Mac 上练习','第三周共用一本笔记本。网页展示实验和参考数据，真正的训练在 JupyterLab 里运行。','','') +
+      macGuide(day) +
+      `<div class="actionrow pt-actions">${btn('ptDownload','下载整周笔记本','save')}
+      <a class="btn plain" href="${Notebook.colab}" target="_blank" rel="noopener">在 Colab 打开</a>
+      ${btn('copy','复制本课','copy','soft')}</div>` +
+      section + explain('<strong>动手练习</strong>　'+weekThree[index()].challenge);
   }
   function records() {
     const lr = state.pretrain?.[16]?.lr ?? 1;
