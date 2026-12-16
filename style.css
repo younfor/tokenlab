@@ -2707,5 +2707,3 @@ dialog::backdrop,
   .mask-tokens { gap: 3px; }
   .block-numbers th, .block-numbers td { padding-inline: 0; }
 }
-
-.future{margin-top:0}.future summary{list-style:none}.future[open] small{color:var(--accent)}.future p{padding:12px 6px 6px}
